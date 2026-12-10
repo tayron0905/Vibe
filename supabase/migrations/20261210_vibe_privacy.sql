@@ -32,7 +32,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $vibe$
 declare
   chosen_username text;
 begin
@@ -60,7 +60,7 @@ begin
   end if;
   return new;
 end;
-$;
+$vibe$;
 
 drop trigger if exists on_vibe_user_created on auth.users;
 create trigger on_vibe_user_created
