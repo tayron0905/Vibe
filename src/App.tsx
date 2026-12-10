@@ -30,6 +30,7 @@ export default function App() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authUsername, setAuthUsername] = useState("");
+  const [signupPrivate, setSignupPrivate] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [isPrivateAccount, setIsPrivateAccount] = useState(false);
@@ -128,7 +129,7 @@ export default function App() {
         const { data, error } = await supabase.auth.signUp({
           email: authEmail.trim(),
           password: authPassword,
-          options: { data: { username: authUsername.trim() } }
+          options: { data: { username: authUsername.trim(), is_private: signupPrivate } }
         });
         if (error) throw error;
         if (!data.session) setAuthMessage("Fast geschafft! Bitte bestätige deine E-Mail-Adresse über den Link in deinem Postfach.");
@@ -222,7 +223,7 @@ export default function App() {
         <h1>{authMode === "signup" ? "Werde Teil von Vibe." : "Schön, dass du da bist."}</h1>
         <p className="auth-intro">{authMode === "signup" ? "Erstelle dein Konto und teile deine Momente." : "Melde dich an und entdecke deinen Feed."}</p>
         <form onSubmit={submitAuth} className="auth-form">
-          {authMode === "signup" && <label>Benutzername<input value={authUsername} onChange={e=>setAuthUsername(e.target.value)} placeholder="Dein Name" minLength={3} maxLength={24} required autoComplete="username"/></label>}
+          {authMode === "signup" && <><label>Benutzername<input value={authUsername} onChange={e=>setAuthUsername(e.target.value)} placeholder="Dein Name" minLength={3} maxLength={24} required autoComplete="username"/></label><label className="signup-privacy"><input type="checkbox" checked={signupPrivate} onChange={e=>setSignupPrivate(e.target.checked)}/><span><strong>Privates Konto</strong><small>Nur bestätigte Follower können deine öffentlichen Videos sehen.</small></span></label></>}
           <label>E-Mail-Adresse<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@beispiel.de" required autoComplete="email"/></label>
           <label>Passwort<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mindestens 8 Zeichen" minLength={8} required autoComplete={authMode==="signup"?"new-password":"current-password"}/></label>
           <button className="primary-button auth-submit" type="submit" disabled={authBusy}>{authBusy ? "Einen Moment…" : authMode === "signup" ? "Konto erstellen" : "Anmelden"} <Zap size={16}/></button>
