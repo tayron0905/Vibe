@@ -32,20 +32,27 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
+declare
+  chosen_username text;
 begin
+  chosen_username := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'username'), ''),
+    'user_' || substr(new.id::text, 1, 8)
+  );
+
   insert into public.profiles (id, username)
-  values (
-    new.id,
-    coalesce(
-      nullif(trim(new.raw_user_meta_data ->> 'username'), ''),
-      'user_' || substr(new.id::text, 1, 8)
-    )
-  )
-  on conflict (id) do nothing;
+  values (new.id, chosen_username)
+  on conflict do nothing;
+
+  if not exists (select 1 from public.profiles p where p.id = new.id) then
+    insert into public.profiles (id, username)
+    values (new.id, 'user_' || substr(new.id::text, 1, 12))
+    on conflict do nothing;
+  end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists on_vibe_user_created on auth.users;
 create trigger on_vibe_user_created
