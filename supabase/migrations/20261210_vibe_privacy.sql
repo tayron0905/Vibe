@@ -41,8 +41,12 @@ begin
     'user_' || substr(new.id::text, 1, 8)
   );
 
-  insert into public.profiles (id, username)
-  values (new.id, chosen_username)
+  insert into public.profiles (id, username, is_private)
+  values (
+    new.id,
+    chosen_username,
+    coalesce((new.raw_user_meta_data ->> 'is_private')::boolean, false)
+  )
   on conflict do nothing;
 
   if not exists (select 1 from public.profiles p where p.id = new.id) then
