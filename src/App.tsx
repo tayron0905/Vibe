@@ -32,6 +32,9 @@ export default function App() {
   const [authUsername, setAuthUsername] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
+  const [isPrivateAccount, setIsPrivateAccount] = useState(false);
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [uploadVisibility, setUploadVisibility] = useState<"public" | "private">("public");
   const [clips, setClips] = useState<Clip[]>([]);
   const [liked, setLiked] = useState<number[]>([]);
   const [saved, setSaved] = useState<number[]>([]);
@@ -61,6 +64,49 @@ export default function App() {
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !session) { setClips([]); return; }
+    let cancelled = false;
+    const loadAccountData = async () => {
+      const { data: profile } = await client.from("profiles").select("is_private").eq("id", session.user.id).maybeSingle();
+      if (!cancelled) setIsPrivateAccount(Boolean(profile?.is_private));
+      const { data: rows, error } = await client.from("videos")
+        .select("id,user_id,storage_path,caption,visibility,created_at")
+        .order("created_at", { ascending: false }).limit(50);
+      if (error) { if (!cancelled) notify("Videos konnten nicht geladen werden."); return; }
+      const loaded = await Promise.all((rows || []).map(async row => {
+        const { data: signed } = await client.storage.from("videos").createSignedUrl(row.storage_path, 3600);
+        return {
+          id: new Date(row.created_at).getTime(),
+          creator: row.user_id === session.user.id ? "Du" : "Vibe-Creator",
+          handle: row.user_id === session.user.id ? "@deinprofil" : "@creator",
+          caption: row.caption || "",
+          tags: [],
+          sound: "Originalton",
+          video: signed?.signedUrl || "",
+          cover: "",
+          likes: 0, comments: 0, shares: 0,
+          avatar: "",
+        } as Clip;
+      }));
+      if (!cancelled) setClips(loaded.filter(clip => clip.video));
+    };
+    void loadAccountData();
+    return () => { cancelled = true; };
+  }, [session]);
+
+  const changeAccountPrivacy = async (nextValue: boolean) => {
+    const client = supabase;
+    if (!client || !session) return;
+    setPrivacyBusy(true);
+    const { error } = await client.from("profiles").update({ is_private: nextValue }).eq("id", session.user.id);
+    setPrivacyBusy(false);
+    if (error) { notify("Privatsphäre konnte nicht geändert werden."); return; }
+    setIsPrivateAccount(nextValue);
+    notify(nextValue ? "Dein Konto ist jetzt privat." : "Dein Konto ist jetzt öffentlich.");
+  };
 
   const visibleClips = useMemo(() => {
     let list = [...clips];
@@ -115,18 +161,38 @@ export default function App() {
 
   const onUpload = async (file?: File) => {
     if (!file) return;
+    const client = supabase;
+    if (!client || !session) { notify("Bitte melde dich zuerst an."); return; }
     if (!file.type.startsWith("video/")) { notify("Bitte wähle eine Videodatei aus."); return; }
-    const localUrl = URL.createObjectURL(file);
-    const newClip: Clip = {
-      id: Date.now(), creator: "Du", handle: "@deinprofil", caption: file.name.replace(/\.[^/.]+$/, ""),
-      tags: ["new", "vibe"], sound: "Originalton · Du", video: localUrl, cover: "",
-      likes: 0, comments: 0, shares: 0, avatar: "https://i.pravatar.cc/100?img=68"
-    };
-    setClips(old => [newClip, ...old]);
+    if (file.size > 100 * 1024 * 1024) { notify("Das Video darf höchstens 100 MB groß sein."); return; }
+    setAuthBusy(true);
+    const extension = file.name.split(".").pop()?.toLowerCase() || "mp4";
+    const path = session.user.id + "/" + crypto.randomUUID() + "." + extension;
+    const { error: uploadError } = await client.storage.from("videos").upload(path, file, { contentType: file.type, upsert: false });
+    if (uploadError) { setAuthBusy(false); notify("Upload fehlgeschlagen: " + uploadError.message); return; }
+    const caption = file.name.replace(/\.[^/.]+$/, "");
+    const { error: insertError } = await client.from("videos").insert({
+      user_id: session.user.id, storage_path: path, caption, visibility: uploadVisibility
+    });
+    if (insertError) {
+      await client.storage.from("videos").remove([path]);
+      setAuthBusy(false);
+      notify("Video konnte nicht gespeichert werden: " + insertError.message);
+      return;
+    }
+    const { data: signed } = await client.storage.from("videos").createSignedUrl(path, 3600);
+    if (signed?.signedUrl) {
+      setClips(old => [{
+        id: Date.now(), creator: "Du", handle: "@deinprofil", caption, tags: [],
+        sound: "Originalton · Du", video: signed.signedUrl, cover: "",
+        likes: 0, comments: 0, shares: 0, avatar: ""
+      }, ...old]);
+    }
+    setAuthBusy(false);
     setShowUpload(false);
     setFeed("Für dich");
     setActiveNav("Für dich");
-    notify("Video nur lokal hinzugefügt. Dauerhafter Upload wird als Nächstes eingerichtet.");
+    notify(uploadVisibility === "private" ? "Privates Video sicher gespeichert." : "Video veröffentlicht.");
   };
 
   const shareClip = async (clip: Clip) => {
@@ -205,6 +271,7 @@ export default function App() {
               <div className="profile-cover"><div className="cover-orb orb-one"/><div className="cover-orb orb-two"/></div>
               <div className="profile-head"><img className="profile-avatar" src="https://i.pravatar.cc/180?img=68" alt="Profilbild"/><div className="profile-info"><h1>{String(session.user.user_metadata?.username || "Dein Profil")} <span className="verified"><ShieldCheck size={15}/></span></h1><p>{session.user.email}</p><div className="profile-stats"><span><b>0</b> Following</span><span><b>0</b> Follower</span><span><b>{liked.length}</b> Likes</span></div></div><button className="outline-button" onClick={async () => { await supabase?.auth.signOut(); }}>Abmelden</button></div>
               <p className="profile-bio">Deine Story beginnt hier. ✨</p>
+              <div className="privacy-setting"><div><strong>Privates Konto</strong><small>{isPrivateAccount ? "Nur bestätigte Follower sehen deine öffentlichen Videos." : "Jeder kann dein Profil und öffentliche Videos sehen."}</small></div><button className={isPrivateAccount ? "privacy-toggle enabled" : "privacy-toggle"} disabled={privacyBusy} onClick={() => void changeAccountPrivacy(!isPrivateAccount)} aria-pressed={isPrivateAccount}>{privacyBusy ? "…" : isPrivateAccount ? "Privat" : "Öffentlich"}</button></div>
               <div className="profile-tabs">{["Videos","Favoriten","Geliked"].map(t=><button className={profileTab===t?"selected":""} onClick={()=>setProfileTab(t)} key={t}>{t}</button>)}</div>
               <div className="empty-profile"><Video size={30}/><h3>Noch keine {profileTab.toLowerCase()}</h3><p>Wenn du etwas postest, erscheint es hier.</p><button className="primary-button" onClick={()=>setShowUpload(true)}><Plus size={17}/> Erstes Video posten</button></div>
             </section>
@@ -245,7 +312,7 @@ export default function App() {
         </aside>
       </div>
 
-      {showUpload && <div className="modal-backdrop" onClick={()=>setShowUpload(false)}><div className="upload-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">CREATE SOMETHING</span><h2>Dein Moment. <span>Dein Vibe.</span></h2></div><button className="icon-button" onClick={()=>setShowUpload(false)}><X/></button></div><button className="dropzone" onClick={()=>uploadRef.current?.click()}><div className="upload-symbol"><Upload size={27}/></div><strong>Video hier ablegen oder auswählen</strong><span>MP4, WebM oder MOV · Am besten Hochformat (9:16)</span><span className="choose-file"><ImagePlus size={16}/> Datei auswählen</span></button><input ref={uploadRef} type="file" accept="video/*" hidden onChange={e=>void onUpload(e.target.files?.[0])}/><p className="upload-note"><ShieldCheck size={15}/> Deine Inhalte gehören dir. Bitte lade nur Inhalte hoch, für die du die Rechte besitzt.</p></div></div>}
+      {showUpload && <div className="modal-backdrop" onClick={()=>setShowUpload(false)}><div className="upload-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">CREATE SOMETHING</span><h2>Dein Moment. <span>Dein Vibe.</span></h2></div><button className="icon-button" onClick={()=>setShowUpload(false)}><X/></button></div><button className="dropzone" onClick={()=>uploadRef.current?.click()}><div className="upload-symbol"><Upload size={27}/></div><strong>Video hier ablegen oder auswählen</strong><span>MP4, WebM oder MOV · Am besten Hochformat (9:16)</span><span className="choose-file"><ImagePlus size={16}/> Datei auswählen</span></button><label className="visibility-select">Sichtbarkeit des Videos<select value={uploadVisibility} onChange={e=>setUploadVisibility(e.target.value as "public" | "private")}><option value="public">Öffentlich</option><option value="private">Privat – nur ich</option></select></label><input ref={uploadRef} type="file" accept="video/*" hidden onChange={e=>void onUpload(e.target.files?.[0])}/><p className="upload-note"><ShieldCheck size={15}/> Private Videos sind nur für dich sichtbar. Öffentliche Videos eines privaten Kontos sehen nur bestätigte Follower.</p></div></div>}
       {toast && <div className="toast"><Check size={17}/>{toast}</div>}
       <div className="mobile-bottom-nav">{[{label:"Home",icon:Home},{label:"Entdecken",icon:Compass},{label:"Create",icon:Plus},{label:"Inbox",icon:MessageCircle},{label:"Profil",icon:User}].map(({label,icon:Icon})=><button key={label} onClick={()=>label==="Create"?setShowUpload(true):openNav(label==="Home"?"Für dich":label==="Inbox"?"Nachrichten":label)}><Icon size={21}/><small>{label}</small></button>)}</div>
     </div>
