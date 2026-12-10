@@ -52,6 +52,16 @@ create trigger on_vibe_user_created
 after insert on auth.users
 for each row execute procedure public.handle_new_vibe_user();
 
+insert into public.profiles (id, username)
+select
+  u.id,
+  coalesce(
+    nullif(trim(u.raw_user_meta_data ->> 'username'), ''),
+    'user_' || substr(u.id::text, 1, 8)
+  )
+from auth.users u
+on conflict (id) do nothing;
+
 alter table public.profiles enable row level security;
 alter table public.follows enable row level security;
 alter table public.videos enable row level security;
