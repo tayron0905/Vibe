@@ -43,3 +43,17 @@ Erstelle einen privaten Bucket `videos`. Für öffentliche Videoauslieferung kan
 7. Moderation, Melden/Blockieren und Datenschutzfunktionen.
 
 Die aktuelle Oberfläche enthält bewusst keine geheimen Schlüssel und erstellt keine Supabase-Tabellen automatisch.
+
+## 6. Privatsphäre und echte Video-Uploads
+
+Die Migration `supabase/migrations/20261210_vibe_privacy.sql` richtet Profile, private Konten, Follow-Anfragen, Videos, den privaten Storage-Bucket und Row-Level-Security ein.
+
+**Einmal ausführen:** Supabase Dashboard → SQL Editor → New query. Den vollständigen Inhalt der Migrationsdatei aus GitHub einfügen und auf Run klicken.
+
+- Konten sind standardmäßig öffentlich. Im Profil kann auf „Privat“ umgestellt werden.
+- Videos können beim Upload als „Öffentlich“ oder „Privat – nur ich“ markiert werden.
+- Videos liegen in einem privaten Storage-Bucket und werden nur nach erfolgreicher Datenbank-Berechtigungsprüfung über zeitlich begrenzte Links abgespielt.
+- Öffentliche Videos eines privaten Kontos sind nur für bestätigte Follower sichtbar.
+- Follow-Anfragen werden in `follows` gespeichert; die Oberfläche zum Annehmen/Ablehnen von Anfragen wird separat ergänzt.
+
+Die SQL-Migration muss vor dem ersten Upload ausgeführt werden. Der Browser verwendet weiterhin ausschließlich den Publishable/Anon-Key, niemals den Service-Role-Key.
