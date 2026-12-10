@@ -13,24 +13,6 @@ type Clip = {
   shares: number; avatar: string; following?: boolean;
 };
 
-const starterClips: Clip[] = [
-  {
-    id: 1, creator: "Mila", handle: "@milavibes", caption: "Golden hour hits different ✨🌅", tags: ["goldenhour", "summer", "vibes"],
-    sound: "original sound · mila", video: "https://videos.pexels.com/video-files/3129671/3129671-hd_1080_1920_25fps.mp4",
-    cover: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&q=85", likes: 24800, comments: 382, shares: 91, avatar: "https://i.pravatar.cc/100?img=47"
-  },
-  {
-    id: 2, creator: "Noah", handle: "@noah.frames", caption: "POV: you finally take that trip 🌊", tags: ["travel", "ocean", "fyp"],
-    sound: "waves · ambient edit", video: "https://videos.pexels.com/video-files/854442/854442-hd_1080_1920_25fps.mp4",
-    cover: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?w=900&q=85", likes: 91300, comments: 1204, shares: 1200, avatar: "https://i.pravatar.cc/100?img=12"
-  },
-  {
-    id: 3, creator: "Luca", handle: "@lucacreates", caption: "A little reminder to enjoy the small things. 💜", tags: ["daily", "mindset", "vibe"],
-    sound: "Sunset Lover · Petit Biscuit", video: "https://videos.pexels.com/video-files/856857/856857-hd_1080_1920_25fps.mp4",
-    cover: "https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85", likes: 12600, comments: 204, shares: 44, avatar: "https://i.pravatar.cc/100?img=11"
-  }
-];
-
 const navItems = [
   { label: "Für dich", icon: Home }, { label: "Folge ich", icon: Users },
   { label: "Entdecken", icon: Compass }, { label: "LIVE", icon: Activity },
@@ -41,10 +23,10 @@ const navItems = [
 const compact = (n: number) => n >= 1_000_000 ? (n / 1_000_000).toFixed(1).replace(".0", "") + "M" : n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "") + "K" : String(n);
 
 export default function App() {
-  const [clips, setClips] = useState(starterClips);
+  const [clips, setClips] = useState<Clip[]>([]);
   const [liked, setLiked] = useState<number[]>([]);
   const [saved, setSaved] = useState<number[]>([]);
-  const [following, setFollowing] = useState<string[]>(["@milavibes"]);
+  const [following, setFollowing] = useState<string[]>([]);
   const [activeNav, setActiveNav] = useState("Für dich");
   const [feed, setFeed] = useState("Für dich");
   const [search, setSearch] = useState("");
@@ -139,8 +121,8 @@ export default function App() {
             <div className="sidebar-divider"/>
             <div className="nav-section">
               <p className="nav-heading">DEINE FOLLOWING</p>
-              {starterClips.slice(0,3).map((c,i) => <button key={c.handle} className="creator-row" onClick={() => toggleFollow(c.handle)}><img src={c.avatar} alt=""/><span>{c.creator}</span>{following.includes(c.handle) && <Check size={14} className="following-check"/>}{i===1 && <span className="online-dot"/>}</button>)}
-              <button className="see-more" onClick={() => notify("Weitere Creator entdecken.")}>Mehr anzeigen <ChevronDown size={14}/></button>
+              <p className="empty-sidebar-note">Du folgst noch niemandem.</p>
+              <button className="see-more" onClick={() => openNav("Entdecken")}>Creator entdecken <ChevronDown size={14}/></button>
             </div>
             <div className="sidebar-promo"><div className="promo-icon"><Sparkles size={18}/></div><strong>Dein Moment.</strong><p>Teile deine Vibes mit der Welt.</p><button onClick={() => setShowUpload(true)}>Jetzt erstellen <Plus size={14}/></button></div>
             <div className="sidebar-footer">Über · Community · Creator · Hilfe<br/>© 2026 Vibe</div>
@@ -157,7 +139,7 @@ export default function App() {
               <div className="empty-profile"><Video size={30}/><h3>Noch keine {profileTab.toLowerCase()}</h3><p>Wenn du etwas postest, erscheint es hier.</p><button className="primary-button" onClick={()=>setShowUpload(true)}><Plus size={17}/> Erstes Video posten</button></div>
             </section>
           ) : activeNav === "Entdecken" ? (
-            <section className="discover-view"><div className="section-title"><div><span className="eyebrow">FIND YOUR VIBE</span><h1>Entdecken <span>✦</span></h1><p>Finde Videos, Creator und Trends, die zu dir passen.</p></div><div className="title-icon"><Compass/></div></div><div className="trend-chips">{["#fyp","#travel","#foodtok","#gaming","#fashion","#dailyvlog","#music","#comedy"].map(t=><button onClick={()=>setSearch(t.slice(1))}>{t}</button>)}</div><div className="discover-grid">{clips.map(c=><button className="discover-card" key={c.id} onClick={()=>{setActiveNav("Für dich");setFeed("Für dich")}}><img src={c.cover || "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800"} alt=""/><span><Play size={14} fill="white"/> {compact(c.likes)}</span></button>)}</div></section>
+            <section className="discover-view"><div className="section-title"><div><span className="eyebrow">FIND YOUR VIBE</span><h1>Entdecken <span>✦</span></h1><p>Finde Videos, Creator und Trends, die zu dir passen.</p></div><div className="title-icon"><Compass/></div></div><div className="trend-chips">{["#fyp","#travel","#foodtok","#gaming","#fashion","#dailyvlog","#music","#comedy"].map(t=><button onClick={()=>setSearch(t.slice(1))}>{t}</button>)}</div><div className="discover-grid">{clips.length ? clips.map(c=><button className="discover-card" key={c.id} onClick={()=>{setActiveNav("Für dich");setFeed("Für dich")}}><img src={c.cover || undefined} alt=""/><span><Play size={14} fill="white"/> {compact(c.likes)}</span></button>) : <div className="empty-feed"><Video size={28}/><h3>Noch keine Videos</h3><p>Sobald Videos veröffentlicht werden, findest du sie hier.</p></div>}</div></section>
           ) : (
             <section className="feed-section">
               <div className="feed-heading"><div><span className="eyebrow">YOUR DAILY DOSE</span><h1>Dein Feed<span className="heading-spark">✦</span></h1></div><div className="feed-tabs"><button className={feed==="Folge ich"?"selected":""} onClick={()=>{setFeed("Folge ich");setActiveNav("Folge ich")}}>Folge ich</button><span/><button className={feed==="Für dich"?"selected":""} onClick={()=>{setFeed("Für dich");setActiveNav("Für dich")}}>Für dich</button></div></div>
@@ -187,8 +169,8 @@ export default function App() {
 
         <aside className="right-panel">
           <div className="right-card welcome-card"><div className="welcome-glow"/><span className="eyebrow">WELCOME TO YOUR SPACE</span><h2>Feel the<br/><em>moment.</em></h2><p>Entdecke deine nächste Lieblingsstory.</p><button onClick={()=>setShowUpload(true)}>Dein erstes Video <Plus size={15}/></button><div className="welcome-decoration">v.</div></div>
-          <div className="right-card"><div className="card-heading"><h3><TrendingUp size={17}/> Gerade im Trend</h3><button onClick={()=>openNav("Entdecken")}>Alle</button></div>{[["#summer","2,4 Mio. Videos"],["#dayinmylife","842 Tsd. Videos"],["#gaming","628 Tsd. Videos"],["#aesthetic","410 Tsd. Videos"]].map(([tag,count],i)=><button className="trend-row" key={tag} onClick={()=>setSearch(tag.slice(1))}><span className="trend-number">0{i+1}</span><span><b>{tag}</b><small>{count}</small></span><span className="trend-up">↗</span></button>)}</div>
-          <div className="right-card creator-card"><div className="card-heading"><h3><Sparkles size={17}/> Creator für dich</h3><button onClick={()=>openNav("Entdecken")}>Mehr</button></div>{starterClips.map(c=><div className="suggested-creator" key={c.id}><img src={c.avatar} alt=""/><span><b>{c.creator}</b><small>{c.handle}</small></span><button className={following.includes(c.handle)?"mini-follow is-following":"mini-follow"} onClick={()=>toggleFollow(c.handle)}>{following.includes(c.handle)?<Check size={15}/>:<Plus size={15}/>}</button></div>)}</div>
+          <div className="right-card"><div className="card-heading"><h3><TrendingUp size={17}/> Gerade im Trend</h3><button onClick={()=>openNav("Entdecken")}>Entdecken</button></div><p className="empty-sidebar-note">Trends werden angezeigt, sobald echte Videos vorhanden sind.</p></div>
+          <div className="right-card creator-card"><div className="card-heading"><h3><Sparkles size={17}/> Creator für dich</h3><button onClick={()=>openNav("Entdecken")}>Mehr</button></div><p className="empty-sidebar-note">Noch keine Creator vorhanden.</p></div>
           <div className="right-footer">Über Vibe · Community-Richtlinien · Datenschutz · Impressum<br/><br/>© 2026 Vibe. Made for your moments.</div>
         </aside>
       </div>
