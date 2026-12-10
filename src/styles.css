@@ -25,3 +25,15 @@
 .auth-footnote{text-align:center;color:#6f6a79;font-size:9px;margin:20px 0 0}
 .avatar-button span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#bd8aff,#7650e8);font-weight:800;color:white}
 @media(max-width:500px){.auth-card{padding:27px 22px}.auth-brand{margin-bottom:25px}}
+
+/* Account and video privacy controls */
+.privacy-setting{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:18px 0;padding:14px 16px;border:1px solid #ffffff1b;border-radius:12px;background:#15131d}
+.privacy-setting>div{display:flex;flex-direction:column;gap:5px}
+.privacy-setting strong{font-size:12px;color:#f5f1fc}
+.privacy-setting small{font-size:10px;line-height:1.5;color:#8f899d}
+.privacy-toggle{min-width:94px;padding:9px 13px;border:1px solid #ffffff25;border-radius:8px;background:#ffffff0b;color:#ddd;font-size:10px;font-weight:800}
+.privacy-toggle.enabled{border-color:#a879ff70;background:#9c6bff22;color:#d4bdff}
+.privacy-toggle:disabled{opacity:.6;cursor:wait}
+.visibility-select{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;color:#c9c4d2;font-size:11px;font-weight:700}
+.visibility-select select{max-width:190px;padding:9px 11px;border:1px solid #ffffff20;border-radius:8px;background:#0e0d13;color:#fff;font:inherit;outline:none}
+.visibility-select select:focus{border-color:#a77aff}
