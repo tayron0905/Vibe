@@ -50,8 +50,12 @@ begin
   on conflict do nothing;
 
   if not exists (select 1 from public.profiles p where p.id = new.id) then
-    insert into public.profiles (id, username)
-    values (new.id, 'user_' || substr(new.id::text, 1, 12))
+    insert into public.profiles (id, username, is_private)
+    values (
+      new.id,
+      'user_' || substr(new.id::text, 1, 12),
+      coalesce((new.raw_user_meta_data ->> 'is_private')::boolean, false)
+    )
     on conflict do nothing;
   end if;
   return new;
