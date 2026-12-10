@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import {
   Activity, Bell, Bookmark, Check, ChevronDown, Compass, Flame, Heart, Home,
   ImagePlus, LogIn, Menu, MessageCircle, MoreHorizontal, Music2, Play, Plus,
@@ -23,6 +24,14 @@ const navItems = [
 const compact = (n: number) => n >= 1_000_000 ? (n / 1_000_000).toFixed(1).replace(".0", "") + "M" : n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "") + "K" : String(n);
 
 export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authUsername, setAuthUsername] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
   const [clips, setClips] = useState<Clip[]>([]);
   const [liked, setLiked] = useState<number[]>([]);
   const [saved, setSaved] = useState<number[]>([]);
@@ -40,6 +49,19 @@ export default function App() {
   const [profileTab, setProfileTab] = useState("Videos");
   const uploadRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!supabase) { setAuthReady(true); return; }
+    void supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthReady(true);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
   const visibleClips = useMemo(() => {
     let list = [...clips];
     if (feed === "Folge ich") list = list.filter(c => following.includes(c.handle));
@@ -49,6 +71,32 @@ export default function App() {
     }
     return list;
   }, [clips, feed, following, search]);
+
+  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) { setAuthMessage("Supabase ist noch nicht richtig konfiguriert."); return; }
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: authEmail.trim(),
+          password: authPassword,
+          options: { data: { username: authUsername.trim() } }
+        });
+        if (error) throw error;
+        if (!data.session) setAuthMessage("Fast geschafft! Bitte bestätige deine E-Mail-Adresse über den Link in deinem Postfach.");
+        else setAuthMessage("Konto erstellt. Willkommen bei Vibe!");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
+        if (error) throw error;
+      }
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : "Anmeldung fehlgeschlagen. Bitte versuche es erneut.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const notify = (message: string) => {
     setToast(message);
@@ -78,7 +126,7 @@ export default function App() {
     setShowUpload(false);
     setFeed("Für dich");
     setActiveNav("Für dich");
-    notify(isSupabaseConfigured ? "Video lokal hinzugefügt – Storage-Upload wird als Nächstes verbunden." : "Demo-Video hinzugefügt. Verbinde Supabase für dauerhafte Uploads.");
+    notify("Video nur lokal hinzugefügt. Dauerhafter Upload wird als Nächstes eingerichtet.");
   };
 
   const shareClip = async (clip: Clip) => {
@@ -98,6 +146,28 @@ export default function App() {
     if (label === "Nachrichten" || label === "Posteingang") notify("Nachrichten und Benachrichtigungen werden mit Supabase aktiviert.");
   };
 
+  if (!authReady) return <div className="auth-screen"><div className="auth-card"><h1>Vibe</h1><p>Dein Moment lädt…</p></div></div>;
+
+  if (!session) return (
+    <div className="auth-screen">
+      <div className="auth-card">
+        <div className="auth-brand"><span className="brand-mark"><Zap size={19} fill="currentColor" /></span><span>vibe<span className="brand-dot">.</span></span></div>
+        <span className="eyebrow">YOUR SPACE. YOUR MOMENT.</span>
+        <h1>{authMode === "signup" ? "Werde Teil von Vibe." : "Schön, dass du da bist."}</h1>
+        <p className="auth-intro">{authMode === "signup" ? "Erstelle dein Konto und teile deine Momente." : "Melde dich an und entdecke deinen Feed."}</p>
+        <form onSubmit={submitAuth} className="auth-form">
+          {authMode === "signup" && <label>Benutzername<input value={authUsername} onChange={e=>setAuthUsername(e.target.value)} placeholder="Dein Name" minLength={3} maxLength={24} required autoComplete="username"/></label>}
+          <label>E-Mail-Adresse<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@beispiel.de" required autoComplete="email"/></label>
+          <label>Passwort<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mindestens 8 Zeichen" minLength={8} required autoComplete={authMode==="signup"?"new-password":"current-password"}/></label>
+          <button className="primary-button auth-submit" type="submit" disabled={authBusy}>{authBusy ? "Einen Moment…" : authMode === "signup" ? "Konto erstellen" : "Anmelden"} <Zap size={16}/></button>
+        </form>
+        {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+        <p className="auth-switch">{authMode === "signup" ? "Du hast schon ein Konto?" : "Noch kein Konto?"} <button onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthMessage("");}}>{authMode === "signup" ? "Anmelden" : "Registrieren"}</button></p>
+        <p className="auth-footnote">Mit deiner Registrierung akzeptierst du unsere Community-Regeln.</p>
+      </div>
+    </div>
+  );
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -107,7 +177,7 @@ export default function App() {
         <div className="top-actions">
           <button className="upload-button" onClick={() => setShowUpload(true)}><Plus size={18}/> <span>Hochladen</span></button>
           <button className="icon-button notification-button" onClick={() => notify("Du bist auf dem neuesten Stand.")} aria-label="Benachrichtigungen"><Bell/><i/></button>
-          <button className="avatar-button" onClick={() => openNav("Profil")}><img src="https://i.pravatar.cc/100?img=68" alt="Profil"/></button>
+          <button className="avatar-button" onClick={() => openNav("Profil")} title="Profil"><span>{(session.user.email || "V").slice(0,1).toUpperCase()}</span></button>
         </div>
       </header>
 
@@ -133,7 +203,7 @@ export default function App() {
           {activeNav === "Profil" ? (
             <section className="profile-view">
               <div className="profile-cover"><div className="cover-orb orb-one"/><div className="cover-orb orb-two"/></div>
-              <div className="profile-head"><img className="profile-avatar" src="https://i.pravatar.cc/180?img=68" alt="Profilbild"/><div className="profile-info"><h1>Dein Profil <span className="verified"><ShieldCheck size={15}/></span></h1><p>@deinprofil</p><div className="profile-stats"><span><b>0</b> Following</span><span><b>0</b> Follower</span><span><b>{liked.length}</b> Likes</span></div></div><button className="outline-button" onClick={() => notify("Profil bearbeiten wird mit Auth aktiviert.")}>Profil bearbeiten</button></div>
+              <div className="profile-head"><img className="profile-avatar" src="https://i.pravatar.cc/180?img=68" alt="Profilbild"/><div className="profile-info"><h1>{String(session.user.user_metadata?.username || "Dein Profil")} <span className="verified"><ShieldCheck size={15}/></span></h1><p>{session.user.email}</p><div className="profile-stats"><span><b>0</b> Following</span><span><b>0</b> Follower</span><span><b>{liked.length}</b> Likes</span></div></div><button className="outline-button" onClick={async () => { await supabase?.auth.signOut(); }}>Abmelden</button></div>
               <p className="profile-bio">Deine Story beginnt hier. ✨</p>
               <div className="profile-tabs">{["Videos","Favoriten","Geliked"].map(t=><button className={profileTab===t?"selected":""} onClick={()=>setProfileTab(t)} key={t}>{t}</button>)}</div>
               <div className="empty-profile"><Video size={30}/><h3>Noch keine {profileTab.toLowerCase()}</h3><p>Wenn du etwas postest, erscheint es hier.</p><button className="primary-button" onClick={()=>setShowUpload(true)}><Plus size={17}/> Erstes Video posten</button></div>
