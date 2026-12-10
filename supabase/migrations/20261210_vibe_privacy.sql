@@ -91,6 +91,8 @@ create policy "Profile owners accept follow requests" on public.follows
 for update to authenticated
 using (following_id = auth.uid())
 with check (following_id = auth.uid() and status = 'accepted');
+revoke update on public.follows from authenticated;
+grant update (status) on public.follows to authenticated;
 
 drop policy if exists "Users cancel own follow requests" on public.follows;
 create policy "Users cancel own follow requests" on public.follows
