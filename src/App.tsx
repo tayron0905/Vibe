@@ -6,7 +6,7 @@ import {
   Search, Send, Settings, Share2, ShieldCheck, Sparkles, TrendingUp, Upload,
   User, UserPlus, Users, Video, X, Volume2, VolumeX, WandSparkles, Zap
 } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { supabase } from "./lib/supabase";
 
 type Clip = {
   id: number; creator: string; handle: string; caption: string; tags: string[];
